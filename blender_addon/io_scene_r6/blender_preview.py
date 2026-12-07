@@ -268,12 +268,12 @@ def layout_materials_safely(materials):
 
     if failed and not bpy.app.background:
         def draw(menu, context):
-            menu.layout.label(text="Import continued. Some nodes could not be arranged.")
+            menu.layout.label(text="导入已继续，但部分节点未能自动排列。")
             for name in failed[:5]:
                 menu.layout.label(text=name)
             if len(failed) > 5:
-                menu.layout.label(text=f"And {len(failed) - 5} more materials.")
-            menu.layout.label(text="See the system console for error details")
+                menu.layout.label(text=f"另有 {len(failed) - 5} 个材质。")
+            menu.layout.label(text="错误详情请查看系统控制台")
 
         try:
             bpy.context.window_manager.popup_menu(draw, title="R6 node layout warning", icon="ERROR")

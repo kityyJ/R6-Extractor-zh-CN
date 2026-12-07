@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from app_runtime import application_directory, worker_arguments, worker_executable
 from src.audio_library import inventory
+from desktop.zh_log import translate_log_line
 
 SEARCH_ALIASES = {
     "脚步": ("footstep", "foot_step"),
@@ -31,7 +32,7 @@ class AudioTab(QWidget):
         self.cache = application_directory() / "output" / "audio-library.json"
         self.temp = QTemporaryDir()
         if not self.temp.isValid():
-            raise OSError("Could not create an audio preview directory")
+            raise OSError("无法创建音效试听临时目录")
         self.folder = Path(self.temp.path())
 
         self.rows = []
@@ -180,11 +181,7 @@ class AudioTab(QWidget):
             while process.canReadLine():
                 text = bytes(process.readLine()).decode("utf-8", "replace").strip()
                 if text:
-                    for source, chinese in (("Reading archive ", "正在读取档案 "), ("Exported ", "已导出 ")):
-                        if text.startswith(source):
-                            text = chinese + text[len(source):]
-                            break
-                    self.status.setText(text)
+                    self.status.setText(translate_log_line(text))
 
         def finish(ok):
             if self.job is not process:

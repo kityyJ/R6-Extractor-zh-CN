@@ -6,7 +6,7 @@ import re
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal, QProcess, QSettings
+from PySide6.QtCore import Qt, QThread, Signal, QProcess, QSettings, QLibraryInfo, QTranslator
 from PySide6.QtGui import QTextCursor, QIcon, QColor, QPalette, QFont
 from PySide6.QtWidgets import (
     QApplication, QFileDialog, QLabel, QLineEdit, QListWidget,
@@ -23,6 +23,7 @@ from desktop.audio_tab import AudioTab
 from desktop.preview_widget import PreviewWidget
 from desktop.preview_cache import CacheLease, clean_preview_cache
 from desktop.material_inspector import MaterialInspector
+from desktop.zh_log import LogBuffer, translate_log_line
 from app_runtime import (
     worker_arguments,
     worker_executable,
@@ -355,7 +356,7 @@ class MainWindow(QMainWindow):
         return inspector
 
     def choose_blender(self):
-        filename, _ = QFileDialog.getOpenFileName(self, "选择 Blender 4.5", self.blender_edit.text().strip(), "Blender executable (blender.exe)")
+        filename, _ = QFileDialog.getOpenFileName(self, "选择 Blender 4.5", self.blender_edit.text().strip(), "Blender 程序 (blender.exe)")
         if filename:
             self.blender_edit.setText(filename)
 
@@ -396,7 +397,7 @@ class MainWindow(QMainWindow):
         self.asset_tabs.setEnabled(False)
         self.statusBar().showMessage("正在读取干员列表…")
         self.preview_button.setEnabled(False)
-        self.log.appendPlainText(f"Reading {archive}")
+        self.log.appendPlainText(f"正在读取 {archive}")
 
         self.worker = RegistryLoader(archive, self)
         self.worker.loaded.connect(self.registry_loaded)
@@ -436,7 +437,7 @@ class MainWindow(QMainWindow):
             self.close()
 
     def report_error(self, message):
-        self.log.appendPlainText(f"错误：{message}")
+        self.log.appendPlainText(f"错误：{translate_log_line(message)}")
         self.log_toggle.setChecked(True)
         self.statusBar().showMessage("操作失败，请查看日志。")
 
@@ -488,37 +489,37 @@ class MainWindow(QMainWindow):
             self.preview.setText("请选择干员")
             return
 
-        self.preview.setText(f"{asset.name}\n\nClick Load Preview.")
+        self.preview.setText(f"{asset.name}\n\n点击「加载预览」。")
 
         if isinstance(asset, EnvironmentAsset):
             lines = [
                 asset.name,
-                "Environment model",
-                f"Mesh UID: {asset.mesh_uid:016X}",
+                "场景模型",
+                f"网格 UID：{asset.mesh_uid:016X}",
             ]
         elif isinstance(asset, Gadget):
             lines = [
                 asset.name,
-                "Gadget model",
-                f"Operator UID: {asset.operator_uid:016X}",
-                f"Equipment: {asset.item_uid:016X}",
-                f"Appearance: {asset.appearance_uid:016X}",
-                f"Model UID: {asset.uid:016X}",
+                "装备模型",
+                f"干员 UID：{asset.operator_uid:016X}",
+                f"装备：{asset.item_uid:016X}",
+                f"外观：{asset.appearance_uid:016X}",
+                f"模型 UID：{asset.uid:016X}",
                 "",
-                "Preview and export use this gadget only.",
-                "Blender keeps the source gadget rig. Operator IK is disabled.",
+                "只预览和导出此装备。",
+                "Blender 会保留装备的原始绑定，不启用干员 IK。",
             ]
         else:
-            lines = [asset.name, f"Operator UID: {asset.uid:016X}"]
-            for label, part in (("Head", asset.head), ("Body", asset.body)):
+            lines = [asset.name, f"干员 UID：{asset.uid:016X}"]
+            for label, part in (("头部", asset.head), ("身体", asset.body)):
                 lines.extend([
                     "", label,
-                    f"Equipment: {part.item_uid:016X}",
-                    f"Appearance: {part.appearance_uid:016X}",
+                    f"装备：{part.item_uid:016X}",
+                    f"外观：{part.appearance_uid:016X}",
                 ])
                 for number, group in enumerate(part.model_groups):
                     if group:
-                        lines.append(f"Model group {number}:")
+                        lines.append(f"模型组 {number}：")
                         lines.extend(f"  {uid:016X}" for uid in group)
         self.details.setPlainText("\n".join(lines))
 
@@ -551,7 +552,7 @@ class MainWindow(QMainWindow):
 
         for path in (archive, depgraph, database):
             if not path.is_file():
-                self.report_error(f"Required file not found: {path}")
+                self.report_error(f"缺少必需文件：{path}")
                 return
 
         try:
@@ -572,7 +573,7 @@ class MainWindow(QMainWindow):
             for character in operator.name
         ).strip().rstrip(".")
         if not folder_name:
-            self.report_error("Operator name cannot form an export folder.")
+            self.report_error("干员名称无法用作导出文件夹名。")
             return
         self.export_directory = Path(folder) / folder_name
         self.export_jobs = [
@@ -594,7 +595,7 @@ class MainWindow(QMainWindow):
             "--database", str(database)
         ]
         self.log.appendPlainText(
-            f"Exporting {operator.name} to {self.export_directory}"
+            f"正在导出 {operator.name} 到 {self.export_directory}"
         )
 
         self.export_process = self._create_worker_process(self.read_export_output, self.export_part_finished, project)
@@ -628,8 +629,9 @@ class MainWindow(QMainWindow):
         number = self.export_total - len(self.export_jobs)
         self.export_expected_files = destination / f"{uid:016X}.gltf"
         self.export_decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.export_log = LogBuffer()
 
-        self.statusBar().showMessage(f"Exporting {number}/{self.export_total}: {label} {uid:016X}")
+        self.statusBar().showMessage(f"正在导出 {number}/{self.export_total}：{label} {uid:016X}")
         self.export_process.start(worker_executable(), worker_arguments(
             "cli",
             self.export_arguments + [
@@ -645,9 +647,10 @@ class MainWindow(QMainWindow):
 
         data = bytes(self.export_process.readAllStandardOutput())
         text = self.export_decoder.decode(data, final=final)
-        if text:
+        localized = self.export_log.feed(text, final)
+        if localized:
             self.log.moveCursor(QTextCursor.MoveOperation.End)
-            self.log.insertPlainText(text)
+            self.log.insertPlainText(localized)
             self.log.ensureCursorVisible()
         return text
 
@@ -658,15 +661,15 @@ class MainWindow(QMainWindow):
         self.read_export_output(final=True)
 
         if exit_status != QProcess.ExitStatus.NormalExit or exit_code != 0:
-            self.finish_export(False, f"Exporter failed (exit {exit_code}), see log.")
+            self.finish_export(False, f"导出失败（退出码 {exit_code}），请查看日志。")
         elif not self.export_expected_files.is_file():
-            self.finish_export(False, "Exporter finished without the expected glTF.")
+            self.finish_export(False, "导出已结束，但未生成预期的 glTF 文件。")
         elif self.export_jobs:
             self.start_export_part()
         else:
             self.complete_exports[self.export_operator_uid] = self.export_model_files
             self.save_completed_export(self.export_operator_uid, self.export_model_files)
-            self.finish_export(True, f"Export complete: {self.export_directory}")
+            self.finish_export(True, f"导出完成：{self.export_directory}")
 
     def export_process_error(self, error):
         if self.export_process is None:
@@ -708,16 +711,17 @@ class MainWindow(QMainWindow):
 
         script = resource_directory() / "blender" / "install_addon.py"
         if not script.is_file():
-            self.report_error(f"Installer not found: {script}")
+            self.report_error(f"找不到安装程序：{script}")
             return
 
         self.export_jobs = []
         self.export_decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.export_log = LogBuffer()
         self.export_process = self._create_worker_process(self.read_export_output, self.blender_install_finished, script.parent)
 
         self.set_export_busy(True)
-        self.log.appendPlainText(f"Checking and installing into {blender}")
-        self.statusBar().showMessage("Installing Blender 4.5 add-on...")
+        self.log.appendPlainText(f"正在检查并安装到 {blender}")
+        self.statusBar().showMessage("正在安装 Blender 4.5 插件…")
         self.export_process.start(
             worker_executable(),
             worker_arguments("install", [str(blender)]),
@@ -730,7 +734,7 @@ class MainWindow(QMainWindow):
         self.read_export_output(final=True)
 
         success = exit_status == QProcess.ExitStatus.NormalExit and exit_code == 0
-        message = "R6 add-on installed and enabled in Blender 4.5" if success else f"Blender installation failed (exit {exit_code}), see log"
+        message = "已在 Blender 4.5 中安装并启用围攻插件。" if success else f"Blender 插件安装失败（退出码 {exit_code}），请查看日志。"
         self.finish_export(success, message)
 
     def load_completed_exports(self):
@@ -763,12 +767,12 @@ class MainWindow(QMainWindow):
 
         operator = self.selected_asset()
         if operator is None:
-            self.report_error("Select a model first")
+            self.report_error("请先选择模型。")
             return
         
         models = self.complete_exports.get(operator.uid)
         if not models or any(not path.is_file() for path in models):
-            self.report_error("Export the selected model successfully first.")
+            self.report_error("请先成功导出所选模型。")
             return
 
         blender = self.selected_blender()
@@ -777,13 +781,13 @@ class MainWindow(QMainWindow):
 
         script = resource_directory() / "blender" / "open_operator.py"
         if not script.is_file():
-            self.report_error(f"Launch script not found: {script}")
+            self.report_error(f"找不到启动脚本：{script}")
             return
 
         self.blender_launch_save = None
         if self.portable_checkbox.isChecked():
             folder = models[0].parents[2]
-            filename, _ = QFileDialog.getSaveFileName(self, "Save portable Blender model", str(folder / f"{folder.name}.blend"), "Blender files (*.blend)", options=QFileDialog.Option.DontConfirmOverwrite)
+            filename, _ = QFileDialog.getSaveFileName(self, "保存便携式 Blender 模型", str(folder / f"{folder.name}.blend"), "Blender 文件 (*.blend)", options=QFileDialog.Option.DontConfirmOverwrite)
             if not filename:
                 return
             if not filename.lower().endswith(".blend"):
@@ -791,9 +795,9 @@ class MainWindow(QMainWindow):
             destination = Path(filename).expanduser().resolve()
             if destination.exists():
                 if not destination.is_file():
-                    self.report_error("Choose a file, not a directory.")
+                    self.report_error("请选择文件，而不是目录。")
                     return
-                answer = QMessageBox.question(self, "Replace Blender File?", f"Replace the existing file?\n\n{destination}", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+                answer = QMessageBox.question(self, "替换 Blender 文件？", f"要替换现有文件吗？\n\n{destination}", QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
                 if answer != QMessageBox.StandardButton.Yes:
                     return
             self.blender_launch_save = str(destination)
@@ -807,7 +811,7 @@ class MainWindow(QMainWindow):
 
         self.export_process = self._create_worker_process(self.read_blender_version, self.blender_version_finished)
         self.set_export_busy(True)
-        self.statusBar().showMessage("Checking Blender version...")
+        self.statusBar().showMessage("正在检查 Blender 版本…")
         with external_program_environment():
             self.export_process.start(str(blender), ["--version"])
 
@@ -824,7 +828,7 @@ class MainWindow(QMainWindow):
         match = re.search(r"^Blender (\d+)\.(\d+)\.", output, re.MULTILINE)
         valid = exit_status == QProcess.ExitStatus.NormalExit and exit_code == 0 and match is not None and match.groups() == ("4", "5")
         if not valid:
-            self.finish_export(False, "Select Blender 4.5 to open this Model.")
+            self.finish_export(False, "请使用 Blender 4.5 打开此模型。")
             return
 
         arguments = [
@@ -839,7 +843,7 @@ class MainWindow(QMainWindow):
         ]
         with external_program_environment():
             started, _ = QProcess.startDetached(str(self.blender_path), arguments, str(self.blender_launch_script.parent))
-        self.finish_export(started, "Blender launched, check the new window for the imported operator." if started else "Could not launch Blender.")
+        self.finish_export(started, "已启动 Blender，请在新窗口查看导入的干员。" if started else "无法启动 Blender。")
 
     def extract_audio(self):
         if self.worker is not None or self.export_process is not None:
@@ -870,6 +874,7 @@ class MainWindow(QMainWindow):
         output = project / "output" / "audio"
         destination = output / Path(archive).stem
         self.export_decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.export_log = LogBuffer()
 
         def finished(exit_code, exit_status):
             self.read_export_output(final=True)
@@ -905,12 +910,13 @@ class MainWindow(QMainWindow):
         project = application_directory()
         script = resource_directory() / "main.py"
         if not script.is_file():
-            self.report_error(f"CLI not found: {script}")
+            self.report_error(f"找不到命令行程序：{script}")
             return
 
         self.index_database = project / "output" / "r6-assets.sqlite"
         self.export_jobs = []
         self.export_decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.export_log = LogBuffer()
         self.export_process = self._create_worker_process(self.read_export_output, self.asset_index_finished, project)
 
         self.set_export_busy(True)
@@ -955,6 +961,7 @@ class MainWindow(QMainWindow):
         self.preview_output = ""
         self.export_jobs = []
         self.export_decoder = codecs.getincrementaldecoder("utf-8")("replace")
+        self.export_log = LogBuffer()
         self.export_process = self._create_worker_process(self.read_preview_output, self.preview_prepared, application_directory())
 
         self.set_export_busy(True)
@@ -966,7 +973,7 @@ class MainWindow(QMainWindow):
             preview_worker = "preview"
 
         self.preview.show_loading(operator.name)
-        self.statusBar().showMessage(f"Preparing {operator.name} preview...")
+        self.statusBar().showMessage(f"正在准备 {operator.name} 的预览…")
         self.export_process.start(
             worker_executable(),
             worker_arguments(preview_worker, [str(game), f"{operator.uid:016X}"])
@@ -984,26 +991,25 @@ class MainWindow(QMainWindow):
             for prefix in prefixes:
                 if line.startswith(prefix):
                     return line[len(prefix):].strip()
-        raise ValueError("Worker did not return a preview manifest")
+        raise ValueError("后台进程未返回预览清单")
 
     def preview_prepared(self, exit_code, exit_status):
         if self.export_process is None:
             return
 
-        self.read_preview_output()
-        self.preview_output += self.export_decoder.decode(b"", final=True)
+        self.preview_output += self.read_export_output(final=True)
         if exit_status != QProcess.ExitStatus.NormalExit or exit_code != 0:
-            self.finish_export(False, "Preview preparation failed, see log.")
+            self.finish_export(False, "准备预览失败，请查看日志。")
             return
 
         try:
             path = self._preview_manifest_path(self.preview_output)
             self.preview.load_manifest(path)
         except Exception as error:
-            self.finish_export(False, f"Cannot load preview: {error}")
+            self.finish_export(False, f"无法加载预览：{error}")
             return
 
-        self.finish_export(True, "Preview data ready, loading the viewer.")
+        self.finish_export(True, "预览数据已就绪，正在加载查看器。")
         self.start_cache_cleanup(keep=self.preview.model_root, remove=True)
 
     def clear_preview_cache(self):
@@ -1027,7 +1033,7 @@ class MainWindow(QMainWindow):
         self.worker = worker
         self.set_export_busy(True)
         if keep is None:
-            self.statusBar().showMessage("Cleaning preview cache..." if remove else "Checking preview cache...")
+            self.statusBar().showMessage("正在清理预览缓存…" if remove else "正在检查预览缓存…")
         worker.finished.connect(self.cache_cleanup_finished)
         worker.start()
 
@@ -1041,14 +1047,14 @@ class MainWindow(QMainWindow):
 
         if options["keep"] is None or result["count"] or result["errors"]:
             size = result["bytes"] / (1024 ** 2)
-            verb = "Removed" if options["remove"] else "Can remove"
-            message = f"{verb} {result['count']} preview generations ({size:.1f} MiB)."
+            verb = "已移除" if options["remove"] else "可移除"
+            message = f"{verb} {result['count']} 组预览缓存（{size:.1f} MiB）。"
             self.log.appendPlainText(message)
             if result["errors"]:
                 self.log_toggle.setChecked(True)
 
             for error in result["errors"]:
-                self.log.appendPlainText(f"Cache: {error}")
+                self.log.appendPlainText(f"缓存：{translate_log_line(str(error))}")
             self.statusBar().showMessage(message)
 
         if self.close_requested:
@@ -1058,9 +1064,9 @@ class MainWindow(QMainWindow):
         if not options["remove"] and result["count"]:
             answer = QMessageBox.question(
                 self,
-                "Clear preview cache",
-                f"Remove {result['count']} unused preview generations and reclaim approximately {size:.1f} MiB?\n\n"
-                "The displayed preview is retained. Removed previews will be generated again when needed.",
+                "清除预览缓存",
+                f"要移除 {result['count']} 组未使用的预览缓存，释放约 {size:.1f} MiB 吗？\n\n"
+                "当前显示的预览会保留。需要时会重新生成已移除的预览。",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -1292,6 +1298,9 @@ def main():
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("TrueShadow01.R6ForgeExtractor")
 
     app = QApplication(sys.argv)
+    qt_translation = QTranslator(app)
+    if qt_translation.load("qtbase_zh_CN", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+        app.installTranslator(qt_translation)
     app.setStyle("Fusion")
     app.setWindowIcon(QIcon(str(resource_directory() / "docs" / "images" / "app.ico")))
     window = MainWindow(developer_mode=developer_mode)

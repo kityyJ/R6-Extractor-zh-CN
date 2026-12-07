@@ -21,11 +21,11 @@ def warning(title, message):
 def save_portable_blend(destination, args):
     destination = Path(destination).expanduser().resolve()
     if destination.suffix.lower() != ".blend":
-        raise ValueError("Choose a .blend filename")
+        raise ValueError("请选择 .blend 文件名")
     if destination.exists() and not destination.is_file():
-        raise IsADirectoryError("The Destination is a directory.")
+        raise IsADirectoryError("目标是目录而不是文件。")
     if not destination.parent.is_dir():
-        raise FileNotFoundError("The destination folder does not exist")
+        raise FileNotFoundError("目标文件夹不存在")
 
     images = [
         image for image in bpy.data.images
@@ -33,29 +33,29 @@ def save_portable_blend(destination, args):
     ]
     for image in images:
         if image.source not in {"FILE", "GENERATED"}:
-            raise ValueError(f"Cannot pack this image type: {image.name} ({image.source})")
+            raise ValueError(f"无法打包此图像类型：{image.name} ({image.source})")
         if image.source == "FILE" and not image.packed_file:
             path = Path(bpy.path.abspath(image.filepath, library=image.library))
             if not path.is_file():
-                raise FileNotFoundError(f"Missing texture: {image.name}")
+                raise FileNotFoundError(f"缺少贴图：{image.name}")
         if not image.packed_file or image.is_dirty:
             image.pack()
         if not image.packed_file:
-            raise RuntimeError(f"Texture packing failed: {image.name}")
+            raise RuntimeError(f"贴图打包失败：{image.name}")
 
     lines = [
-        "R6 Portable Blender Export",
-        f"Blender: {bpy.app.version_string}",
-        f"Rig requested: {'Source model' if args.gadget else 'Experimental IK' if args.experimental_id else 'FK'}",
-        f"Imported model files: {len(args.models)}",
-        f"Packed images: {len(images)}",
-        "Visual appearance and deformation still require manual review.",
+        "围攻便携式 Blender 导出",
+        f"Blender：{bpy.app.version_string}",
+        f"所选骨骼绑定：{'原始模型' if args.gadget else '实验性 IK' if args.experimental_id else 'FK'}",
+        f"导入的模型文件：{len(args.models)}",
+        f"打包的图像：{len(images)}",
+        "外观和形变仍需手动检查。",
         "",
-        "Rig warnings:",
-        *(IMPORT_WARNINGS or ["None reported."]),
+        "骨骼绑定警告：",
+        *(IMPORT_WARNINGS or ["没有警告。"]),
         "",
         "Materials:",
-        "Siege materials approximate the game appearance.",
+        "围攻材质仅近似还原游戏外观。",
     ]
     for material in bpy.data.materials:
         notes = []
@@ -73,7 +73,7 @@ def save_portable_blend(destination, args):
         if material.use_nodes and material.node_tree.nodes.get("Siege Experimental Hair"):
             lines.append(f"{material.name}: Experimental Hair approximation.")
 
-    report = bpy.data.texts.get("R6 Export Report") or bpy.data.texts.new("R6 Export Report")
+    report = bpy.data.texts.get("围攻导出报告") or bpy.data.texts.new("围攻导出报告")
     report.clear()
     report.write("\n".join(lines) + "\n")
     report.use_fake_user = True
@@ -81,7 +81,7 @@ def save_portable_blend(destination, args):
     report.cursor_set(0)
     workspace = bpy.data.workspaces.get("Scripting")
     if workspace is None:
-        raise RuntimeError("The Scripting workspace is missing.")
+        raise RuntimeError("缺少 Scripting 工作区。")
 
     for screen in workspace.screens:
         for area in screen.areas:
@@ -95,8 +95,8 @@ def save_portable_blend(destination, args):
     def write_file():
         result = bpy.ops.wm.save_as_mainfile(filepath=str(destination), check_existing=False, compress=True)
         if "FINISHED" not in result:
-            raise RuntimeError("Blender did not finish saving the portable file.")
-        print(f"R6 portable file saved: {destination}", flush=True)
+            raise RuntimeError("Blender 未能保存便携项目文件。")
+        print(f"围攻便携项目已保存：{destination}", flush=True)
 
     window = bpy.context.window
     if not bpy.app.background and window is not None and window.workspace != workspace:
@@ -110,10 +110,10 @@ def save_portable_blend(destination, args):
                     attempts += 1
                     if attempts < 20:
                         return 0.1
-                    raise RuntimeError("Could not activate the Scripting workspace")
+                    raise RuntimeError("无法启用 Scripting 工作区")
                 write_file()
             except Exception as error:
-                warning("Portable save failed", str(error))
+                warning("保存便携文件失败", str(error))
             return None
 
         bpy.app.timers.register(save_after_switch, first_interval=0.1)
@@ -122,7 +122,7 @@ def save_portable_blend(destination, args):
 
 def main():
     if bpy.app.version[:2] != (4, 5):
-        raise RuntimeError("Blender 4.5 is required")
+        raise RuntimeError("需要 Blender 4.5")
 
     from io_scene_r6.blender_preview import import_siege_model, connect_fk_head
 
@@ -139,7 +139,7 @@ def main():
     IMPORT_WARNINGS.clear()
 
     if any(not path.is_file() for path in args.models):
-        raise RuntimeError("One or more exported models are missing")
+        raise RuntimeError("缺少一个或多个已导出的模型")
 
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -151,10 +151,10 @@ def main():
         try:
             arm, head_name = connect_fk_head(list(bpy.context.scene.objects))
         except Exception as error:
-            warning("FK setup incomplete", str(error))
+            warning("FK 设置未完成", str(error))
         else:
             if head_name is None:
-                warning("FK head mapping unavailable", "Use the separate face or mechanical controls.")
+                warning("无法映射 FK 头部", "请使用独立的面部或机械控制器。")
             else:
                 print(f"FK head ready: {head_name}. Select Pose Mode and rotate this bone", flush=True)
 
@@ -166,34 +166,34 @@ def main():
 
             arm = create_operator_ik(list(bpy.context.scene.objects))
         except Exception as error:
-            warning("Operator imported without IK", str(error))
+            warning("干员已导入，未使用 IK", str(error))
         else:
             try:
                 head_name = connect_operator_head(arm, objects)
             except Exception as error:
-                warning("IK ready, head remain separate", str(error))
+                warning("IK 已就绪，头部仍为独立控制", str(error))
             else:
                 try:
                     control = create_head_control(arm, head_name, objects)
                 except Exception as error:
-                    warning("Head connected, visible control unavailable", str(error))
+                    warning("头部已连接，但没有可见控制器", str(error))
                 else:
-                    print("R6 head control ready: "  + control.name + ". Use G and R in Object Mode", flush=True)
+                    print("围攻头部控制器已就绪："  + control.name + ". Use G and R in Object Mode", flush=True)
 
             for obj in bpy.context.selected_objects:
                 obj.select_set(False)
             arm.select_set(True)
             bpy.context.view_layer.objects.active = arm
 
-            print("R6 experimental IK ready. Save as .blend to retain controls.", flush=True)
+            print("围攻实验性 IK 已就绪。保存为 .blend 以保留控制器。", flush=True)
 
-    print(f"R6 import complete: {len(args.models)} models.", flush=True)
+    print(f"围攻导入完成：{len(args.models)} 个模型。", flush=True)
 
     if args.save_blend is not None:
         try:
             save_portable_blend(args.save_blend, args)
         except Exception as error:
-            warning("Portable save failed", str(error))
+            warning("保存便携文件失败", str(error))
             if bpy.app.background:
                 raise
 

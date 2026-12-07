@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 export function installMaterialInspector(renderer, camera, model) {
     if (typeof window.QWebChannel !== "function" || !window.qt?.webChannelTransport) {
-        throw new Error("Material Inspector: Qt WebChannel is unavailable.");
+        throw new Error("材质检查器：Qt WebChannel 不可用。");
     }
 
     let bridge = null;
@@ -168,7 +168,7 @@ export function installMaterialInspector(renderer, camera, model) {
                 captureId,
                 layers: [],
                 selected: -1,
-                text: "No mesh hit."
+                text: "未选中网格。"
             });
             return;
         }
@@ -191,11 +191,11 @@ export function installMaterialInspector(renderer, camera, model) {
 
         // Victor asked for evidence. Nyx brought the actual settings - Aiden
         const diagnostics = [
-            "Preview Surface: ",
-            eyeShader ? "Roughness: Custom Eye Shader (Sclera / Iris)" : packedSurface ? "Roughness: 1 - Packed Texture G" : "Roughness Factor: " + (material.roughness ?? "N/A"),
-            packedSurface ? `Metalness: Packed Texture R ^ ${extras.siegeMetalnessExponent ?? 1}` : "Metalness Factor: " + (material.metalness ?? "N/A"),
-            "Depth Test: " + material.depthTest,
-            "Depth Write: " + material.depthWrite
+            "预览表面：",
+            eyeShader ? "粗糙度：自定义眼部着色器（巩膜／虹膜）" : packedSurface ? "粗糙度：1 − 打包贴图 G 通道" : "粗糙度系数：" + (material.roughness ?? "N/A"),
+            packedSurface ? `金属度：打包贴图 R 通道的幂 ${extras.siegeMetalnessExponent ?? 1}` : "金属度系数：" + (material.metalness ?? "N/A"),
+            "深度测试：" + material.depthTest,
+            "深度写入：" + material.depthWrite
         ];
 
         if (extras.siegeOpticalApproximation) {
@@ -203,36 +203,37 @@ export function installMaterialInspector(renderer, camera, model) {
         }
 
         if (extras.siegeShaderUid === "0000000F2BB85C7E") {
-            diagnostics.push("Compatibility rule: exporter hides this overlay shader. Solis visibility is unverified.");
+            diagnostics.push("兼容规则：导出器隐藏此叠加着色器。Solis 的显示效果尚未验证。");
         }
 
         if (extras.siegeMaterialUid === "0000005B35F8027F") {
-            diagnostics.push("Solis lens: source color recovered. Optical settings remain approximate.");
+            diagnostics.push("Solis 镜片：已恢复原始颜色，光学设置仍为近似值。");
         }
 
         const text = [
-            `Layer: ${index + 1} / ${capturedLayers.length}`,
-            `Mesh: ${hit.object.name || "(unnamed)"}`,
-            `Material: ${material.name || "(unnamed)"}`,
+            `图层：${index + 1} / ${capturedLayers.length}`,
+            `网格：${hit.object.name || "（未命名）"}`,
+            `材质：${material.name || "（未命名）"}`,
             `UID: ${extras.siegeMaterialUid ?? "unknown"}`,
-            `Shader: ${extras.siegeShaderUid ?? "unknown"}`,
-            `Opacity: ${material.opacity}`,
-            `Transparent: ${material.transparent}`,
-            `Alpha Cutoff: ${material.alphaTest}`,
+            `着色器：${extras.siegeShaderUid ?? "unknown"}`,
+            `不透明度：${material.opacity}`,
+            `透明：${material.transparent}`,
+            `透明裁切阈值：${material.alphaTest}`,
             "",
             ...diagnostics,
             "",
-            "Source Uniforms: ",
+            "原始着色器参数：",
             JSON.stringify(extras.siegeShaderUniforms ?? {}, null, 2),
             "",
-            "Source Shader Textures: ",
+            "原始着色器贴图：",
             JSON.stringify(extras.siegeShaderTextures ?? {}, null, 2)
         ].join("\n");
 
         output.textContent = JSON.stringify({
             captureId,
             selected: index,
-            layers: capturedLayers.map(({ material }, layer) => `${layer + 1}: ${material.userData.siegeMaterialUid ?? material.name}` + (material.opacity === 0 ? " [zero opacity]" : "")),
+            materialName: material.name ?? "",
+            layers: capturedLayers.map(({ material }, layer) => `${layer + 1}: ${material.userData.siegeMaterialUid ?? material.name}` + (material.opacity === 0 ? " [不透明度为零]" : "")),
             text
         });
     }

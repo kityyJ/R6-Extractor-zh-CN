@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
     <head>
         <meta charset="utf-8">
-        <title>R6 Preview</title>
+        <title>围攻模型预览</title>
         <style>
             :root {
                 color-scheme: dark;
@@ -134,10 +134,10 @@
     </head>
     <body>
         <div id="toolbar">
-            <button id="frame">Frame Model</button>
-            <button id="reload" disabled>Reload Preview</button>
+            <button id="frame">全景适配</button>
+            <button id="reload" disabled>重新加载预览</button>
         </div>
-        <div id="status" data-state="loading">Loading Geometry and Textures...</div>
+        <div id="status" data-state="loading">正在加载模型网格与贴图…</div>
         <script>
             (() => {
                 const status = document.querySelector("#status");

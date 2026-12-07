@@ -48,8 +48,8 @@ class MaterialInspector(QWidget):
         layout.addWidget(hint)
 
         for title, widget, stretch in (
-            ("Surface layer", self.layer_choices, 0),
-            ("Material properties", self.details, 2),
+            ("表面图层", self.layer_choices, 0),
+            ("材质属性", self.details, 2),
             ("Textures", self.textures, 3)
         ):
             heading = QLabel(title)
@@ -81,7 +81,9 @@ class MaterialInspector(QWidget):
         except (ValueError, TypeError):
             report = None
 
+        material_name = None
         if isinstance(report, dict) and isinstance(report.get("layers"), list):
+            material_name = report.get("materialName")
             self.layer_choices.blockSignals(True)
             try:
                 self.layer_choices.clear()
@@ -101,11 +103,11 @@ class MaterialInspector(QWidget):
             return
         root = Path(root).resolve()
 
-        material_name = next(
+        material_name = material_name or next(
             (
-                line.removeprefix("Material: ")
+                line.removeprefix("材质：")
                 for line in text.splitlines()
-                if line.startswith("Material: ")
+                if line.startswith("材质：")
             ),
             None
         )
@@ -126,9 +128,9 @@ class MaterialInspector(QWidget):
                         self.show_textures(root, path, document, material)
                         return
 
-            self.textures.addItem("No matching cached material found.")
+            self.textures.addItem("未找到匹配的缓存材质。")
         except (OSError, ValueError, KeyError, IndexError, TypeError) as error:
-            self.textures.addItem(f"Texture inspection failed: {error}")
+            self.textures.addItem(f"检查贴图失败：{error}")
 
     def show_textures(self, root, gltf_path, document, material):
         references = []
@@ -142,24 +144,24 @@ class MaterialInspector(QWidget):
                 references.append((role, image["uri"]))
 
         pbr = material.get("pbrMetallicRoughness", {})
-        gltf_texture("Base Color", pbr.get("baseColorTexture"))
-        gltf_texture("Normal", material.get("normalTexture"))
-        gltf_texture("Metallic / Roughness", pbr.get("metallicRoughnessTexture"))
-        gltf_texture("Emissive", material.get("emissiveTexture"))
-        gltf_texture("Occlusion", material.get("occlusionTexture"))
+        gltf_texture("基础颜色", pbr.get("baseColorTexture"))
+        gltf_texture("法线", material.get("normalTexture"))
+        gltf_texture("金属度／粗糙度", pbr.get("metallicRoughnessTexture"))
+        gltf_texture("自发光", material.get("emissiveTexture"))
+        gltf_texture("环境遮蔽", material.get("occlusionTexture"))
 
         extras = material.get("extras", {})
-        for role, key in (("Packed: R metalness, G gloss", "siegePackedMaterialTexture"), ("Clothing mask", "siegeMaskTexture")):
+        for role, key in (("通道打包：R 金属度，G 光泽度", "siegePackedMaterialTexture"), ("服装遮罩", "siegeMaskTexture")):
             if extras.get(key):
                 references.append((role, extras[key]))
 
         for index, filename in enumerate(extras.get("siegeDetailNormalTextures", []), start=1):
-            references.append((f"Detail normal {index}", filename))
+            references.append((f"细节法线 {index}", filename))
 
         references.extend(extras.get("siegeShaderTextures", {}).items())
 
         if not references:
-            self.textures.addItem("This material has no exported textures.")
+            self.textures.addItem("此材质没有导出的贴图。")
             return
 
         # Victor brough thumbnails. Blake can stop guessing from UIDs - Nyx
@@ -169,7 +171,7 @@ class MaterialInspector(QWidget):
             self.textures.addItem(item)
 
             if not path.is_relative_to(root) or not path.is_file():
-                item.setText(item.text() + "\nMissing or unsupported file")
+                item.setText(item.text() + "\n文件缺失或格式不受支持")
                 continue
 
             item.setToolTip(str(path))
@@ -186,6 +188,6 @@ class MaterialInspector(QWidget):
 
             image = reader.read()
             if image.isNull():
-                item.setText(item.text() + "\nThumbnail unavailable")
+                item.setText(item.text() + "\n无法显示缩略图")
             else:
                 item.setIcon(QIcon(QPixmap.fromImage(image)))

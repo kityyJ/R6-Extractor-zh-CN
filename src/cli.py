@@ -764,86 +764,105 @@ def command_model(args: argparse.Namespace) -> int:
 
     return 0
 
+class ChineseArgumentParser(argparse.ArgumentParser):
+    def __init__(self, *args, add_help=True, **kwargs):
+        super().__init__(*args, add_help=False, **kwargs)
+        self._positionals.title = "位置参数"
+        self._optionals.title = "选项"
+        if add_help:
+            self.add_argument("-h", "--help", action="help", help="显示帮助后退出")
+
+    def format_usage(self):
+        return super().format_usage().replace("usage:", "用法：", 1)
+
+    def format_help(self):
+        return super().format_help().replace("usage:", "用法：", 1)
+
+    def error(self, message):
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}：参数错误：{message}\n")
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Inspect and extract Rainbow Six Siege Forge archives")
+    parser = ChineseArgumentParser(description="检查并提取《彩虹六号：围攻》的 Forge 档案")
 
     commands = parser.add_subparsers(dest="command")
 
     from src.audio import command_audio
 
-    audio = commands.add_parser("audio", help="extract Wwise streams as WEM and WAV")
-    audio.add_argument("input", help="path to a soundmedia or soundbank .forge")
+    audio = commands.add_parser("audio", help="将 Wwise 音频流提取为 WEM 和 WAV")
+    audio.add_argument("input", help="音频素材或音频库 .forge 文件的路径")
     audio.add_argument("-o", "--output", default="output/audio")
-    audio.add_argument("--limit", type=int, default=0, help="maximum streams, 0 for all")
-    audio.add_argument("--search", default="", help="export streams matching subtitle text, event name, Oasis ID or archive offset")
+    audio.add_argument("--limit", type=int, default=0, help="最多提取条数，0 表示全部")
+    audio.add_argument("--search", default="", help="按英文字幕、事件名称、Oasis ID 或档案偏移值筛选导出")
     audio.set_defaults(handler=command_audio)
 
-    scan = commands.add_parser("scan", help="inventory assets without extracting")
-    scan.add_argument("input", nargs="?", help="archive or directory")
-    scan.add_argument("--all", action="store_true", help="scan GAME_DIR")
+    scan = commands.add_parser("scan", help="仅列出素材，不提取")
+    scan.add_argument("input", nargs="?", help="档案或目录")
+    scan.add_argument("--all", action="store_true", help="扫描 GAME_DIR 游戏目录")
     scan.add_argument("--pattern", default="*.forge")
     scan.add_argument("-v", "--verbose", action="store_true")
     scan.set_defaults(handler=command_scan)
 
-    extract = commands.add_parser("extract", help="losslessly extract raw assets")
-    extract.add_argument("input", nargs="?", help="archive or directory")
-    extract.add_argument("--all", action="store_true", help="extract GAME_DIR")
+    extract = commands.add_parser("extract", help="无损提取原始素材")
+    extract.add_argument("input", nargs="?", help="档案或目录")
+    extract.add_argument("--all", action="store_true", help="提取 GAME_DIR 游戏目录")
     extract.add_argument("--pattern", default="*.forge")
     extract.add_argument("-o", "--output", default="output/raw")
     extract.add_argument("--resume", action=argparse.BooleanOptionalAction, default=True)
     extract.add_argument("-v", "--verbose", action="store_true")
     extract.set_defaults(handler=command_extract)
 
-    index = commands.add_parser("index", help="build or update the asset index")
-    index.add_argument("input", nargs="?", help="Forge archive or directory")
-    index.add_argument("--all", action="store_true", help="index every Forge archive under GAME_DIR")
-    index.add_argument("--pattern", default="*.forge", help="archive filename pattern")
-    index.add_argument("-o", "--output", default="output/r6-assets.sqlite", help="SQLite database path")
-    index.add_argument("--force", action="store_true", help="rescan the archives even when they appear unchanged")
+    index = commands.add_parser("index", help="建立或更新素材索引")
+    index.add_argument("input", nargs="?", help="Forge 档案或目录")
+    index.add_argument("--all", action="store_true", help="为 GAME_DIR 下的全部 Forge 档案建立索引")
+    index.add_argument("--pattern", default="*.forge", help="档案文件名匹配规则")
+    index.add_argument("-o", "--output", default="output/r6-assets.sqlite", help="SQLite 数据库路径")
+    index.add_argument("--force", action="store_true", help="即使档案看起来未变化也重新扫描")
     index.set_defaults(handler=command_index)
 
-    names = commands.add_parser("names", help="manage human-readable asset names")
+    names = commands.add_parser("names", help="管理可读的素材名称")
     name_commands = names.add_subparsers(dest="name_command")
 
-    names_import = name_commands.add_parser("import", help="Import names from a CSV catalog")
-    names_import.add_argument("catalog", help="CSV name catalog")
-    names_import.add_argument("--layout", choices=("rows", "columns"), default="rows", help="CSV layout: one asset per row or names above UID columns")
-    names_import.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite database path")
-    names_import.add_argument("--source", default="csv", help="source used when the CSV has no Source column")
-    names_import.add_argument("--category", default="unknown", help="category used when the CSV has no Category column")
-    names_import.add_argument("--confidence", type=int, default=60, help="confidence used when the CSV has no Confidence column")
+    names_import = name_commands.add_parser("import", help="从 CSV 素材目录导入名称")
+    names_import.add_argument("catalog", help="CSV 名称目录")
+    names_import.add_argument("--layout", choices=("rows", "columns"), default="rows", help="CSV 布局：每行一个素材，或名称置于 UID 列上方")
+    names_import.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite 数据库路径")
+    names_import.add_argument("--source", default="csv", help="CSV 没有 Source 列时使用的来源")
+    names_import.add_argument("--category", default="unknown", help="CSV 没有 Category 列时使用的分类")
+    names_import.add_argument("--confidence", type=int, default=60, help="CSV 没有 Confidence 列时使用的置信度")
     names_import.set_defaults(handler=command_names_import)
 
-    search = commands.add_parser("search", help="search human-readable asset names and UIDs")
-    search.add_argument("query", help="partial name or UID")
-    search.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite database path")
-    search.add_argument("--limit", type=int, default=20, help="maximum number of matches")
+    search = commands.add_parser("search", help="按可读名称或 UID 搜索素材")
+    search.add_argument("query", help="部分名称或 UID")
+    search.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite 数据库路径")
+    search.add_argument("--limit", type=int, default=20, help="最多显示匹配条数")
     search.set_defaults(handler=command_search)
 
-    operators = commands.add_parser("operators", help="list operator model candidates")
-    operators.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite database path")
-    operators.add_argument("--registry", action="store_true", help="read default equipment directly from datapc64.forge")
-    operators.add_argument("--defaults", action="store_true", help="list default-labeled model parents")
-    operators.add_argument("--limit", type=int, default=0, help="maximum candidates to display, 0 displays all")
-    operators.add_argument("--max-parents", type=int, default=20, help="ignore generic evidence referenced by more than this many parents")
-    operators.add_argument("--previews", metavar="DIRECTORY", help="prepare glTF files and a CSV for Blender previews")
+    operators = commands.add_parser("operators", help="列出候选干员模型")
+    operators.add_argument("-d", "--database", default="output/r6-assets.sqlite", help="SQLite 数据库路径")
+    operators.add_argument("--registry", action="store_true", help="直接从 datapc64.forge 读取默认装备")
+    operators.add_argument("--defaults", action="store_true", help="列出标有默认标签的父级模型")
+    operators.add_argument("--limit", type=int, default=0, help="最多显示候选数量，0 表示全部")
+    operators.add_argument("--max-parents", type=int, default=20, help="忽略被超过此数量父级引用的通用证据")
+    operators.add_argument("--previews", metavar="DIRECTORY", help="生成 glTF 文件和 CSV 供 Blender 预览")
     operators.set_defaults(handler=command_operators)
 
-    models = commands.add_parser("models", help="discover model UIDs and geometry parts")
-    models.add_argument("input", help="mesh Forge archive")
+    models = commands.add_parser("models", help="查找模型 UID 和网格部件")
+    models.add_argument("input", help="网格 Forge 档案")
     models.add_argument("--minimum-parts", type=int, default=1)
     models.add_argument("--limit", type=int, default=20)
     models.add_argument("--json-output")
     models.add_argument("-v", "--verbose", action="store_true")
     models.set_defaults(handler=command_models)
 
-    model = commands.add_parser("model", help="export one model as glTF")
-    model.add_argument("input", help="mesh Forge archive")
-    model.add_argument("--uid", required=True, help="hexadecimal Mesh UID")
+    model = commands.add_parser("model", help="导出单个 glTF 模型")
+    model.add_argument("input", help="网格 Forge 档案")
+    model.add_argument("--uid", required=True, help="十六进制网格 UID")
     model.add_argument("-o", "--output", default="output/model")
-    model.add_argument("--depgraph", help="dependency graph path or GAME_DIR filename")
-    model.add_argument("--archive-only", action="store_true", help="index only the input mesh archive")
-    model.add_argument("--database", help="use a SQLite asset index")
+    model.add_argument("--depgraph", help="依赖图路径或 GAME_DIR 下的文件名")
+    model.add_argument("--archive-only", action="store_true", help="仅为输入的网格档案建立索引")
+    model.add_argument("--database", help="使用 SQLite 素材索引")
     model.set_defaults(handler=command_model)
 
     return parser

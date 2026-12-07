@@ -52,7 +52,7 @@ class PreviewWidget(QWidget):
 
         script = QFile(":/qtwebchannel/qwebchannel.js")
         if not script.open(QIODevice.OpenModeFlag.ReadOnly):
-            raise RuntimeError("Cannot read Qt WebChannel JavaScript resource")
+            raise RuntimeError("无法读取 Qt WebChannel 脚本资源")
         try:
             self.web_channel_script = bytes(script.readAll())
         finally:
@@ -271,35 +271,35 @@ class PreviewWidget(QWidget):
                     <main>
                     <div class="brand">
                         <span class="badge" aria-hidden="true">R6</span>
-                        Forge Extractor
+                        围攻素材解包器
                     </div>
 
-                    <h1>Getting started</h1>
+                    <h1>快速开始</h1>
                     <p class="intro">
-                        Preview default appearances, inspect materials and export models for Blender.
+                        预览干员默认外观，查看材质，并导出模型到 Blender。
                     </p>
 
-                    <ol aria-label="Getting started">
+                    <ol aria-label="快速开始">
                         <li>
                             <span class="number" aria-hidden="true">01</span>
                             <div>
-                                <h2>Connect your game</h2>
-                                <p>Choose your Siege folder in <strong>Settings</strong>.
-                                Already configured? Go to step 2.</p>
+                                <h2>选择游戏目录</h2>
+                                <p>在<strong>设置</strong>中选择《围攻》安装目录。
+                                设置完成后继续下一步。</p>
                             </div>
                         </li>
                         <li>
                             <span class="number" aria-hidden="true">02</span>
                             <div>
-                                <h2>Explore the model</h2>
-                                <p>Click <strong>Load Preview</strong>.
-                                Shift-click a surface to inspect its material.</p>
+                                <h2>查看模型</h2>
+                                <p>点击<strong>加载预览</strong>。
+                                按住 Shift 点击表面可查看材质。</p>
                             </div>
                         </li>
                     </ol>
 
                     <footer>
-                        First previews take longer. Cached previews load faster.
+                        首次预览较慢，再次打开会更快。
                     </footer>
                     </main>
                 </body>
@@ -309,10 +309,10 @@ class PreviewWidget(QWidget):
     def show_state(self, title, message, *, loading=False):
         self.preparing = loading
         self.label.hide()
-        progress = '<progress aria-label="Preparing preview"></progress>' if loading else ""
+        progress = '<progress aria-label="正在准备预览"></progress>' if loading else ""
         self.view.setHtml(f"""
             <!doctype html>
-            <html lang="en">
+            <html lang="zh-CN">
                 <head>
                     <meta charset="utf-8">
                     <style>
@@ -384,16 +384,16 @@ class PreviewWidget(QWidget):
 
     def show_loading(self, name):
         self.show_state(
-            f"Preparing {name}",
-            "Preparing Geometry and Textures.\n"
-            "The first preview can take longer. Cached previews load faster.",
+            f"正在准备 {name}",
+            "正在准备模型网格和贴图。\n"
+            "首次预览耗时较长，再次打开会更快。",
             loading=True
         )
 
     def show_failure(self, message):
         self.show_state(
-            "Preview could not load",
-            f"{message}\n\nCheck the log, then click Load Preview to try again."
+            "无法加载预览",
+            f"{message}\n\n请查看日志，再点击「加载预览」重试。"
         )
     
     def load_manifest(self, path):
@@ -418,18 +418,18 @@ class PreviewWidget(QWidget):
         for relative in document["models"]:
             model = (root / relative).resolve()
             if not model.is_relative_to(root) or not model.is_file():
-                raise ValueError(f"Invalid preview model: {relative}")
+                raise ValueError(f"预览模型无效：{relative}")
             models.append(f"/{self.token}/model/{quote(relative, safe='/')}")
 
         if not models:
-            raise ValueError("Preview contains no models")
+            raise ValueError("预览中没有模型")
 
         self.model_root = root
         self.manifest = {
             "name": document["operator_name"],
             "models": models
         }
-        self.label.setText(f"{document['operator_name']} - basic glTF material preview")
+        self.label.setText(f"{document['operator_name']} - glTF 基础材质预览")
         self.label.show()
         self.preparing = False
         port = self.server.server_address[1]

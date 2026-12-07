@@ -9,22 +9,22 @@ from bpy.props import StringProperty, BoolProperty
 from .blender_preview import import_siege_model, connect_fk_head
 
 bl_info = {
-    "name": "Rainbow Six Siege Operator Import",
+    "name": "《围攻》干员导入",
     "author": "TrueShadow01",
     "version": (1, 0, 0),
     "blender": (4, 5, 0),
-    "location": "File > Import > Rainbow Six Siege Operator",
-    "description": "Import exported head/body models with Siege Materials",
+    "location": "文件 > 导入 > 《围攻》干员",
+    "description": "导入干员的头部、身体模型和材质",
     "category": "Import-Export",
 }
 
 class IMPORT_SCENE_OT_r6_operator(bpy.types.Operator):
     bl_idname = "import_scene.r6_operator"
-    bl_label = "Import R6 Operator"
-    bl_description = "Choose an exported operator folder containing body and head"
+    bl_label = "导入《围攻》干员"
+    bl_description = "选择含 body 和 head 的干员导出目录"
     bl_options = {"REGISTER", "UNDO"}
 
-    directory: StringProperty(name="Operator Folder", subtype="DIR_PATH")
+    directory: StringProperty(name="干员目录", subtype="DIR_PATH")
     filter_folder: BoolProperty(default=True, options={"HIDDEN"})
 
     @classmethod
@@ -37,7 +37,7 @@ class IMPORT_SCENE_OT_r6_operator(bpy.types.Operator):
 
     def execute(self, context):
         if not self.directory:
-            self.report({"ERROR"}, "Choose an operator folder.")
+            self.report({"ERROR"}, "请选择干员目录。")
             return {"CANCELLED"}
 
         folder = Path(bpy.path.abspath(self.directory)).resolve()
@@ -46,7 +46,7 @@ class IMPORT_SCENE_OT_r6_operator(bpy.types.Operator):
         for part in ("body", "head"):
             files = sorted((folder / part).glob("*/*.gltf"))
             if not files:
-                self.report({"ERROR"}, f"No {part} models found. Choose the operator folder.")
+                self.report({"ERROR"}, f"未找到 {part} 模型，请选择干员目录。")
                 return {"CANCELLED"}
 
             models.extend(files)
@@ -63,7 +63,7 @@ class IMPORT_SCENE_OT_r6_operator(bpy.types.Operator):
                 completed += 1
         except Exception:
             traceback.print_exc()
-            self.report({"WARNING"}, f"Import stopped after {completed}/{len(models)} models. Partial objects may remain, Undo before retrying. See the system console for details.")
+            self.report({"WARNING"}, f"导入在 {completed}/{len(models)} 个模型处中断。可能留有部分对象，请撤销后重试。详情见系统控制台。")
             # Preserve a undo step for changes made before the failure
             return {"FINISHED"}
 
@@ -75,22 +75,22 @@ class IMPORT_SCENE_OT_r6_operator(bpy.types.Operator):
             arm, head_name = connect_fk_head(objects)
         except Exception as error:
             traceback.print_exc()
-            self.report({"WARNING"}, f"Models imported, FK setup incomplete: {error}")
+            self.report({"WARNING"}, f"已导入模型，但 FK 设置不完整：{error}")
             return {"FINISHED"}
 
         if head_name is None:
-            self.report({"WARNING"}, "FK imported. Use the Face collection's mechanical joints, no unified Head control")
+            self.report({"WARNING"}, "FK 已导入。没有统一头部控制器，请使用 Face 集合里的机械关节。")
         else:
-            self.report({"INFO"}, f"Imported {folder.name}: {completed} models with Siege materials")
+            self.report({"INFO"}, f"已导入 {folder.name}：{completed} 个模型和围攻材质。")
 
         return {"FINISHED"}
 
 def menu_import(self, context):
-    self.layout.operator(IMPORT_SCENE_OT_r6_operator.bl_idname, text="Rainbow Six Siege Operator")
+    self.layout.operator(IMPORT_SCENE_OT_r6_operator.bl_idname, text="《围攻》干员")
 
 def register():
     if bpy.app.version[:2] != (4, 5):
-        raise RuntimeError("This add-on requires Blender 4.5.")
+        raise RuntimeError("此插件需要 Blender 4.5。")
 
     bpy.utils.register_class(IMPORT_SCENE_OT_r6_operator)
     bpy.types.TOPBAR_MT_file_import.append(menu_import)

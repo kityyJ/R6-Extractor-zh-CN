@@ -91,19 +91,19 @@ window.r6Audit = { ready: false, error: null };
 
 window.r6Audit.capture = function(view) {
     if (!window.r6Audit.ready) {
-        throw new Error("Preview is not ready");
+        throw new Error("预览尚未就绪");
     }
     if (!["front", "back", "head"].includes(view)) {
-        throw new Error("Unknown view");
+        throw new Error("未知视角");
     }
     if (renderer.getContext().isContextLost()) {
-        throw new Error("WebGL context lost");
+        throw new Error("WebGL 上下文已丢失");
     }
 
     model.updateWorldMatrix(true, true);
     const bounds = new THREE.Box3().setFromObject(model);
     if (bounds.isEmpty()) {
-        throw new Error("Empty model bounds");
+        throw new Error("模型边界为空");
     }
 
     const size = bounds.getSize(new THREE.Vector3());
@@ -140,7 +140,7 @@ window.r6Audit.capture = function(view) {
         renderer.render(scene, shot);
 
         if (renderer.getContext().isContextLost()) {
-            throw new Error("WebGL context lost");
+            throw new Error("WebGL 上下文已丢失");
         }
 
         return renderer.domElement.toDataURL("image/png");
@@ -155,7 +155,7 @@ window.r6Audit.capture = function(view) {
 try {
     const response = await fetch("../manifest.json", { cache: "no-store" });
     if (!response.ok) {
-        throw new Error(`Manifest request failed: ${response.status}`);
+        throw new Error(`预览清单请求失败：${response.status}`);
     }
     const manifest = await response.json();
     const loader = new GLTFLoader();
@@ -188,10 +188,10 @@ try {
     installPreviewReload(camera, controls, manifest.models);
     installMaterialInspector(renderer, camera, model);
     delete status.dataset.state;
-    status.textContent = `${manifest.name} · Left Click drag: orbit · Right Click drag: pan · Mouse Wheel: zoom`;
+    status.textContent = `${manifest.name} · 左键拖动旋转 · 右键拖动平移 · 滚轮缩放`;
 } catch (error) {
     status.dataset.state = "error";
     window.r6Audit.error = String(error);
-    status.textContent = `Preview failed: ${error.message}`;
+    status.textContent = `预览失败：${error.message}`;
     console.error(error);
 }
